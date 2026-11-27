@@ -475,6 +475,27 @@ make ${MAKE_ARGS[@]} CC="ccache clang" CXX="ccache clang++"
 echo "::endgroup::"
 set +eo pipefail
 
+# KMI check: stock firmware's vendor modules (vendor_dlkm) link against the
+# official GKI symbol CRCs. A mismatch means a vendor module can fail to load.
+echo "::group::[*] KMI check against android/abi_gki_aarch64.stg"
+KMI_STG="$KSRC/android/abi_gki_aarch64.stg"
+KMI_REPORT="$RELEASE_DIR/kmi-check-${BUILD_NAME:-$VARIANT}.txt"
+if [ -f "$KMI_STG" ] && [ -f "$OUTDIR/vmlinux.symvers" ]; then
+  if python3 "$KMI_CHECK" "$KMI_STG" "$OUTDIR/vmlinux.symvers" > "$KMI_REPORT" 2>&1; then
+    KMI_RESULT="pass"
+    success "KMI check passed: all symbol CRCs match the GKI ABI"
+  else
+    KMI_RESULT="mismatch"
+    echo "::warning::KMI check for ${VARIANT}: symbol CRCs differ from the GKI ABI (see $(basename "$KMI_REPORT"))"
+  fi
+  cat "$KMI_REPORT"
+else
+  KMI_RESULT="skipped"
+  warning "KMI check skipped: abi_gki_aarch64.stg or vmlinux.symvers not found"
+fi
+echo "KMI_RESULT=$KMI_RESULT" >> $GITHUB_ENV
+echo "::endgroup::"
+
 cd $WORKDIR
 
 log "Cloning anykernel from $(simplify_gh_url "$ANYKERNEL_REPO")"

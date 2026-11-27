@@ -88,7 +88,13 @@ def build_kernel_section(kernel_version, builds, repo, tag, existing_zips, input
 	for b in sorted(builds, key=lambda b: display_variant_name(b)):
 		zip_name = variant_zip_name(b)
 		if zip_name and zip_name in existing_zips:
-			file_lines.append(variant_link(display_variant_name(b), zip_name, repo, tag))
+			line = variant_link(display_variant_name(b), zip_name, repo, tag)
+			kmi = b.get("KMI_RESULT", "")
+			if kmi == "pass":
+				line += " (KMI check: pass)"
+			elif kmi == "mismatch":
+				line += " (KMI check: CRC mismatch, see build log)"
+			file_lines.append(line)
 	files_block = "\n".join(file_lines) if file_lines else "- *No build artifacts found*"
 
 	wireless_prefix = f"WirelessKSU-{kernel_version}-"
